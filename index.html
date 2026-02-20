@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Robert Moses Manhattan Landmarks</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+    }
+
+    #header {
+      background: linear-gradient(135deg, #16213e 0%, #0f3460 100%);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      z-index: 1000;
+      position: relative;
+    }
+
+    #header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #e94560;
+      letter-spacing: 0.5px;
+    }
+
+    #header .subtitle {
+      font-size: 11px;
+      color: #8892b0;
+      margin-top: 2px;
+    }
+
+    #location-btn {
+      background: #e94560;
+      border: none;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    #location-btn:hover { background: #c73650; }
+    #location-btn.tracking { background: #28a745; }
+    #location-btn .icon { font-size: 16px; }
+
+    #map { height: calc(100vh - 110px); width: 100%; }
+
+    #filter-bar {
+      background: #16213e;
+      padding: 8px 12px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    #filter-bar::-webkit-scrollbar { display: none; }
+
+    .filter-chip {
+      background: #1a1a2e;
+      border: 1px solid #333;
+      color: #8892b0;
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .filter-chip:hover { border-color: #e94560; color: #e94560; }
+    .filter-chip.active { background: #e94560; border-color: #e94560; color: white; }
+
+    .landmark-popup {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 280px;
+    }
+
+    .landmark-popup .popup-category {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+    }
+
+    .landmark-popup h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+
+    .landmark-popup .popup-year {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 6px;
+    }
+
+    .landmark-popup .popup-desc {
+      font-size: 12px;
+      color: #444;
+      line-height: 1.5;
+    }
+
+    .landmark-popup .popup-status {
+      font-size: 11px;
+      font-style: italic;
+      color: #888;
+      margin-top: 4px;
+    }
+
+    /* Category colors */
+    .cat-highway { background: #ff6b6b; color: white; }
+    .cat-bridge { background: #ffa502; color: white; }
+    .cat-tunnel { background: #7bed9f; color: #333; }
+    .cat-park { background: #2ed573; color: white; }
+    .cat-housing { background: #5352ed; color: white; }
+    .cat-cultural { background: #ff4757; color: white; }
+    .cat-pool { background: #1e90ff; color: white; }
+    .cat-urban-renewal { background: #a55eea; color: white; }
+    .cat-other { background: #747d8c; color: white; }
+    .cat-unbuilt { background: #57606f; color: white; }
+
+    /* Location accuracy circle */
+    .location-pulse {
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(233, 69, 96, 0.6); }
+      70% { box-shadow: 0 0 0 20px rgba(233, 69, 96, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(233, 69, 96, 0); }
+    }
+
+    #stats-bar {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(22, 33, 62, 0.95);
+      backdrop-filter: blur(10px);
+      padding: 8px 16px;
+      border-radius: 20px;
+      z-index: 1000;
+      font-size: 12px;
+      color: #8892b0;
+      display: flex;
+      gap: 16px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+
+    #stats-bar span { color: #e94560; font-weight: 700; }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+
+    .nearest-badge {
+      position: absolute;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(233, 69, 96, 0.95);
+      backdrop-filter: blur(10px);
+      padding: 10px 20px;
+      border-radius: 12px;
+      z-index: 1000;
+      font-size: 13px;
+      color: white;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      display: none;
+      max-width: 90%;
+      text-align: center;
+    }
+
+    .nearest-badge strong { display: block; font-size: 14px; margin-bottom: 2px; }
+    .nearest-badge .dist { font-size: 11px; opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <div>
+      <h1>Robert Moses in Manhattan</h1>
+      <div class="subtitle">The Master Builder's Footprint</div>
+    </div>
+    <button id="location-btn" onclick="toggleTracking()">
+      <span class="icon">&#9737;</span>
+      <span id="btn-text">Track Me</span>
+    </button>
+  </div>
+
+  <div id="filter-bar">
+    <div class="filter-chip active" data-category="all" onclick="filterCategory('all', this)">All</div>
+    <div class="filter-chip" data-category="highway" onclick="filterCategory('highway', this)">Highways</div>
+    <div class="filter-chip" data-category="bridge" onclick="filterCategory('bridge', this)">Bridges</div>
+    <div class="filter-chip" data-category="tunnel" onclick="filterCategory('tunnel', this)">Tunnels</div>
+    <div class="filter-chip" data-category="park" onclick="filterCategory('park', this)">Parks</div>
+    <div class="filter-chip" data-category="housing" onclick="filterCategory('housing', this)">Housing</div>
+    <div class="filter-chip" data-category="cultural" onclick="filterCategory('cultural', this)">Cultural</div>
+    <div class="filter-chip" data-category="pool" onclick="filterCategory('pool', this)">Pools</div>
+    <div class="filter-chip" data-category="urban-renewal" onclick="filterCategory('urban-renewal', this)">Urban Renewal</div>
+    <div class="filter-chip" data-category="unbuilt" onclick="filterCategory('unbuilt', this)">Unbuilt</div>
+    <div class="filter-chip" data-category="other" onclick="filterCategory('other', this)">Other</div>
+  </div>
+
+  <div id="map"></div>
+
+  <div id="stats-bar">
+    Landmarks: <span id="count-visible">0</span>
+    &bull; Showing: <span id="filter-label">All</span>
+  </div>
+
+  <div class="nearest-badge" id="nearest-badge">
+    <strong id="nearest-name"></strong>
+    <span class="dist" id="nearest-dist"></span>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ─── LANDMARK DATA ───
+    const landmarks = [
+      // === HIGHWAYS & EXPRESSWAYS ===
+      {
+        name: "FDR Drive (East River Drive)",
+        lat: 40.7425, lng: -73.9718,
+        category: "highway",
+        year: "1934–1955",
+        description: "Major limited-access parkway running the length of Manhattan's east side along the East River. Designed by Moses, it features a mix of below-grade, at-grade, and elevated sections. Construction used rubble from bombed British towns as foundation fill.",
+        status: "Extant"
+      },
+      {
+        name: "Henry Hudson Parkway",
+        lat: 40.8505, lng: -73.9470,
+        category: "highway",
+        year: "1934–1937",
+        description: "Scenic parkway running along Manhattan's west side from 72nd Street to the Bronx border. Part of Moses's plan to ring Manhattan with highways.",
+        status: "Extant"
+      },
+      {
+        name: "West Side Highway (Joe DiMaggio Highway)",
+        lat: 40.7580, lng: -74.0090,
+        category: "highway",
+        year: "1930s–1950s",
+        description: "North-south highway along Manhattan's west side. Moses oversaw expansions and connections to the Henry Hudson Parkway and other arterials.",
+        status: "Rebuilt as Route 9A"
+      },
+      {
+        name: "Harlem River Drive",
+        lat: 40.8290, lng: -73.9340,
+        category: "highway",
+        year: "1950s–1964",
+        description: "Expressway running along the Harlem River in upper Manhattan, connecting the FDR Drive to the George Washington Bridge approaches.",
+        status: "Extant"
+      },
+
+      // === BRIDGES ===
+      {
+        name: "Triborough Bridge (RFK Bridge) — Manhattan Span",
+        lat: 40.7833, lng: -73.9283,
+        category: "bridge",
+        year: "1936",
+        description: "Massive three-span bridge complex connecting Manhattan, Queens, and the Bronx. The crown jewel of Moses's Triborough Bridge Authority, it generated enormous toll revenue that funded decades of his projects. Manhattan connects via a lift bridge over the Harlem River at 125th Street.",
+        status: "Extant — renamed Robert F. Kennedy Bridge in 2008"
+      },
+      {
+        name: "Henry Hudson Bridge",
+        lat: 40.8782, lng: -73.9217,
+        category: "bridge",
+        year: "1936",
+        description: "Double-deck steel arch bridge connecting northern Manhattan (Inwood) to the Bronx over the Spuyten Duyvil Creek. Built as part of the Henry Hudson Parkway system.",
+        status: "Extant"
+      },
+
+      // === TUNNELS ===
+      {
+        name: "Brooklyn-Battery Tunnel (Hugh L. Carey Tunnel)",
+        lat: 40.6996, lng: -74.0139,
+        category: "tunnel",
+        year: "1950",
+        description: "Longest continuous underwater vehicular tunnel in North America, connecting Lower Manhattan to Brooklyn. Moses originally wanted a bridge here, but FDR blocked it over military concerns about the Brooklyn Navy Yard. Moses then commissioned the tunnel instead.",
+        status: "Extant — renamed Hugh L. Carey Tunnel in 2012"
+      },
+      {
+        name: "Queens-Midtown Tunnel",
+        lat: 40.7437, lng: -73.9711,
+        category: "tunnel",
+        year: "1940",
+        description: "Two-tube vehicular tunnel under the East River connecting Midtown Manhattan (36th–38th Streets) to Long Island City, Queens. Built under Moses's Triborough Bridge and Tunnel Authority.",
+        status: "Extant"
+      },
+
+      // === PARKS & RECREATION ===
+      {
+        name: "Robert Moses Playground",
+        lat: 40.7490, lng: -73.9700,
+        category: "park",
+        year: "1937",
+        description: "1.09-acre playground on First Avenue between 41st and 42nd Streets, near the UN. Originally built as part of the Queens-Midtown Tunnel project. Named for Moses in 1982 after he advocated to save it from a proposed skyscraper.",
+        status: "Extant"
+      },
+      {
+        name: "East River Park",
+        lat: 40.7155, lng: -73.9770,
+        category: "park",
+        year: "1939",
+        description: "Roughly 50-acre, 1.5-mile-long park stretching from 12th Street to Montgomery Street along the East River. Conceived by Moses alongside the FDR Drive. Opened with great fanfare by Moses and Mayor La Guardia.",
+        status: "Extant — undergoing reconstruction"
+      },
+      {
+        name: "Riverside Park Extension (79th–155th St)",
+        lat: 40.8020, lng: -73.9710,
+        category: "park",
+        year: "1937",
+        description: "Major expansion and renovation of Riverside Park along the Hudson River. Moses extended and rebuilt the park as part of the Henry Hudson Parkway construction, burying the New York Central Railroad tracks beneath the park.",
+        status: "Extant"
+      },
+      {
+        name: "79th Street Boat Basin",
+        lat: 40.7847, lng: -73.9822,
+        category: "park",
+        year: "1937",
+        description: "Marina and public recreational area built as part of the Riverside Park extension and Henry Hudson Parkway project. Features a distinctive rotunda designed by architect Clinton Lowell.",
+        status: "Extant"
+      },
+      {
+        name: "Carl Schurz Park Improvements",
+        lat: 40.7745, lng: -73.9432,
+        category: "park",
+        year: "1930s–1940s",
+        description: "Moses oversaw renovations to this Upper East Side park surrounding Gracie Mansion. Improvements included new promenades, playgrounds, and the integration of the FDR Drive below the park's eastern edge.",
+        status: "Extant"
+      },
+      {
+        name: "Central Park Renovations",
+        lat: 40.7812, lng: -73.9665,
+        category: "park",
+        year: "1934–1960",
+        description: "As Parks Commissioner, Moses oversaw extensive renovations including new playgrounds, the Great Lawn (built on the former Croton Reservoir), repaved paths, new comfort stations, and restored landscapes across Central Park.",
+        status: "Extant"
+      },
+      {
+        name: "Inwood Hill Park Improvements",
+        lat: 40.8720, lng: -73.9250,
+        category: "park",
+        year: "1930s",
+        description: "Moses improved trails, added recreational facilities, and built athletic fields in this northern Manhattan park, one of the last natural forests on the island.",
+        status: "Extant"
+      },
+      {
+        name: "Fort Tryon Park",
+        lat: 40.8621, lng: -73.9318,
+        category: "park",
+        year: "1935",
+        description: "While the land was donated by John D. Rockefeller Jr. and the Cloisters museum predated Moses, he oversaw park improvements, access roads, and integration with the Henry Hudson Parkway as Parks Commissioner.",
+        status: "Extant"
+      },
+      {
+        name: "Highbridge Park Improvements",
+        lat: 40.8420, lng: -73.9325,
+        category: "park",
+        year: "1930s–1940s",
+        description: "Moses added recreational facilities including the Highbridge swimming pool and play center, athletic fields, and improved paths in this Washington Heights park.",
+        status: "Extant"
+      },
+      {
+        name: "Sara D. Roosevelt Park",
+        lat: 40.7185, lng: -73.9935,
+        category: "park",
+        year: "1934",
+        description: "Moses converted the site of a demolished tenement block on the Lower East Side into this linear park running from Houston to Canal Street. One of his first projects as Parks Commissioner.",
+        status: "Extant"
+      },
+
+      // === SWIMMING POOLS ===
+      {
+        name: "Thomas Jefferson Pool",
+        lat: 40.7937, lng: -73.9365,
+        category: "pool",
+        year: "1936",
+        description: "One of 11 massive outdoor public pools Moses built across NYC in just 11 months using WPA funds. Located in East Harlem at 112th Street and First Avenue. The pools were opened simultaneously on the same day.",
+        status: "Extant"
+      },
+      {
+        name: "Hamilton Fish Pool",
+        lat: 40.7213, lng: -73.9820,
+        category: "pool",
+        year: "1936",
+        description: "WPA-funded public swimming pool in the Lower East Side, part of Moses's ambitious program to build 11 pools in one summer. Located at Pitt Street and Houston Street in Hamilton Fish Park.",
+        status: "Extant"
+      },
+      {
+        name: "Highbridge Pool & Play Center",
+        lat: 40.8430, lng: -73.9350,
+        category: "pool",
+        year: "1936",
+        description: "Large WPA-funded public pool and play center in Washington Heights at Amsterdam Avenue and 173rd Street. Part of the 11-pool blitz built by Moses in 1936.",
+        status: "Extant"
+      },
+      {
+        name: "Colonial Pool (now Hansborough Recreation Center)",
+        lat: 40.8045, lng: -73.9453,
+        category: "pool",
+        year: "1936",
+        description: "WPA-funded pool in Harlem at 134th Street and Fifth Avenue. Part of Moses's 1936 pool-building program. Later renamed Hansborough Recreation Center.",
+        status: "Extant"
+      },
+      {
+        name: "Sheltering Arms Pool (now Sheltering Arms Recreation Center)",
+        lat: 40.8140, lng: -73.9555,
+        category: "pool",
+        year: "1936",
+        description: "WPA-funded pool at 129th Street and Amsterdam Avenue in West Harlem. Part of Moses's simultaneous 11-pool opening in 1936.",
+        status: "Demolished / rebuilt"
+      },
+      {
+        name: "John Jay Pool (now Asphalt Green)",
+        lat: 40.7760, lng: -73.9460,
+        category: "pool",
+        year: "1940s",
+        description: "Pool and recreation area on the Upper East Side near York Avenue and 77th Street. Moses expanded recreational facilities here as part of his east-side waterfront improvements.",
+        status: "Extant — rebuilt as Asphalt Green"
+      },
+      {
+        name: "Lasker Pool & Rink",
+        lat: 40.7965, lng: -73.9545,
+        category: "pool",
+        year: "1966",
+        description: "Swimming pool (summer) and ice rink (winter) in the northern end of Central Park at 110th Street. One of Moses's later park projects, built over the Harlem Meer.",
+        status: "Demolished 2021 — replaced by new facility"
+      },
+
+      // === HOUSING PROJECTS ===
+      {
+        name: "Vladeck Houses",
+        lat: 40.7132, lng: -73.9852,
+        category: "housing",
+        year: "1940",
+        description: "Public housing on the Lower East Side: 20 six-story buildings on 13 acres with 1,523 apartments. Built during Moses's rise to power over public construction. Bounded by Madison, Water, Gouverneur, and Jackson Streets.",
+        status: "Extant"
+      },
+      {
+        name: "Jacob Riis Houses",
+        lat: 40.7215, lng: -73.9778,
+        category: "housing",
+        year: "1949",
+        description: "Large NYCHA development on the Lower East Side waterfront near Avenue D and 6th–13th Streets. Part of Moses's postwar public housing boom that reshaped the East Side.",
+        status: "Extant"
+      },
+      {
+        name: "Lillian Wald Houses",
+        lat: 40.7175, lng: -73.9785,
+        category: "housing",
+        year: "1949",
+        description: "NYCHA development adjacent to Riis Houses on the Lower East Side, near Avenue D and Houston Street. Built during the Moses-era expansion of public housing.",
+        status: "Extant"
+      },
+      {
+        name: "Alfred E. Smith Houses",
+        lat: 40.7105, lng: -73.9945,
+        category: "housing",
+        year: "1953",
+        description: "Twelve 17-story towers near the Manhattan Bridge in the Lower East Side/Two Bridges area, housing over 4,800 residents. Built under Moses's construction coordination.",
+        status: "Extant"
+      },
+      {
+        name: "LaGuardia Houses",
+        lat: 40.7115, lng: -73.9810,
+        category: "housing",
+        year: "1957",
+        description: "NYCHA development on the Lower East Side waterfront between Madison and Cherry Streets. Part of the massive postwar housing construction Moses oversaw.",
+        status: "Extant"
+      },
+      {
+        name: "Baruch Houses",
+        lat: 40.7165, lng: -73.9780,
+        category: "housing",
+        year: "1959",
+        description: "The largest NYCHA development in Manhattan — 2,194 apartments on 27.64 acres (15 blocks) on the Lower East Side, bounded by the FDR Drive, Houston Street, Columbia Street, and Delancey Street.",
+        status: "Extant"
+      },
+      {
+        name: "Gompers Houses",
+        lat: 40.7195, lng: -73.9800,
+        category: "housing",
+        year: "1964",
+        description: "NYCHA development on the Lower East Side near Pitt Street and Stanton Street. Built during the later years of Moses's influence over city construction.",
+        status: "Extant"
+      },
+      {
+        name: "Rutgers Houses",
+        lat: 40.7120, lng: -73.9870,
+        category: "housing",
+        year: "1965",
+        description: "NYCHA development on the Lower East Side near Rutgers Street and Madison Street. Among the last major housing projects built under Moses's tenure.",
+        status: "Extant"
+      },
+      {
+        name: "Wagner Houses",
+        lat: 40.7960, lng: -73.9340,
+        category: "housing",
+        year: "1958",
+        description: "Large NYCHA development in East Harlem between 120th and 124th Streets near the FDR Drive. Named for Senator Robert F. Wagner Sr. Built under Moses's construction coordination.",
+        status: "Extant"
+      },
+      {
+        name: "East River Houses",
+        lat: 40.7940, lng: -73.9380,
+        category: "housing",
+        year: "1941",
+        description: "NYCHA development in East Harlem, between 102nd and 105th Streets near the East River. One of the earlier housing projects in the Moses era.",
+        status: "Extant"
+      },
+      {
+        name: "Jefferson Houses",
+        lat: 40.7950, lng: -73.9415,
+        category: "housing",
+        year: "1959",
+        description: "NYCHA development in East Harlem near 112th Street and Third Avenue. Part of Moses's slum clearance and public housing program.",
+        status: "Extant"
+      },
+      {
+        name: "Holmes Towers",
+        lat: 40.7630, lng: -73.9580,
+        category: "housing",
+        year: "1969",
+        description: "Twin NYCHA towers on the Upper East Side at 92nd Street and First Avenue. Among the last projects influenced by the Moses-era housing program.",
+        status: "Extant"
+      },
+
+      // === CULTURAL INSTITUTIONS ===
+      {
+        name: "Lincoln Center for the Performing Arts",
+        lat: 40.7725, lng: -73.9835,
+        category: "cultural",
+        year: "1962–1969",
+        description: "The nation's first performing arts complex, Moses's crowning cultural achievement. The Lincoln Square Urban Renewal Project displaced 7,000 families and 800 businesses from the San Juan Hill neighborhood to build this 16-acre campus. Designed by architects including Philip Johnson and Eero Saarinen.",
+        status: "Extant"
+      },
+      {
+        name: "United Nations Headquarters",
+        lat: 40.7489, lng: -73.9680,
+        category: "cultural",
+        year: "1952",
+        description: "Moses was instrumental in convincing the UN to locate its headquarters in Manhattan rather than Philadelphia. He helped assemble the 17-acre site on the East River using his power over city construction. The Rockefellers donated the land.",
+        status: "Extant"
+      },
+      {
+        name: "New York Coliseum",
+        lat: 40.7685, lng: -73.9820,
+        category: "cultural",
+        year: "1956",
+        description: "Exhibition hall at Columbus Circle built by Moses's Triborough Bridge and Tunnel Authority. NYC's primary convention center until the Javits Center opened. Demolished in 2000 and replaced by the Time Warner Center (now Deutsche Bank Center).",
+        status: "Demolished 2000"
+      },
+
+      // === URBAN RENEWAL ===
+      {
+        name: "Lincoln Square Urban Renewal Area",
+        lat: 40.7738, lng: -73.9848,
+        category: "urban-renewal",
+        year: "1957–1969",
+        description: "Massive 45-acre urban renewal project encompassing Lincoln Center, Lincoln Towers, Fordham University's Lincoln Center campus, and Amsterdam Houses. Erased the San Juan Hill neighborhood, displacing thousands of predominantly Black and Puerto Rican families.",
+        status: "Extant"
+      },
+      {
+        name: "Lincoln Towers",
+        lat: 40.7755, lng: -73.9870,
+        category: "urban-renewal",
+        year: "1964",
+        description: "Middle-income housing complex built as part of the Lincoln Square renewal — eight residential towers with 3,900 apartments. Built on the former San Juan Hill neighborhood alongside Lincoln Center.",
+        status: "Extant"
+      },
+      {
+        name: "Stuyvesant Town – Peter Cooper Village",
+        lat: 40.7330, lng: -73.9778,
+        category: "urban-renewal",
+        year: "1947",
+        description: "Massive 80-acre private housing complex for 25,000 residents between 14th and 23rd Streets on the East Side. Moses used Title I powers to help MetLife acquire the land, displacing 11,000 residents. Infamously excluded Black tenants, which Moses supported.",
+        status: "Extant"
+      },
+      {
+        name: "Manhattantown / Park West Village",
+        lat: 40.7975, lng: -73.9620,
+        category: "urban-renewal",
+        year: "1957–1962",
+        description: "Title I slum clearance project on the Upper West Side between 97th and 100th Streets. Originally the 'Manhattantown' project which became a corruption scandal. Eventually rebuilt as Park West Village.",
+        status: "Extant"
+      },
+      {
+        name: "Morningside Heights Urban Renewal",
+        lat: 40.8100, lng: -73.9600,
+        category: "urban-renewal",
+        year: "1950s–1960s",
+        description: "Renewal project near Columbia University. Moses supported institutional expansion and slum clearance in the Morningside Heights area, displacing long-time residents.",
+        status: "Extant"
+      },
+      {
+        name: "Washington Square Park — Proposed Road",
+        lat: 40.7308, lng: -73.9973,
+        category: "urban-renewal",
+        year: "1950s (blocked)",
+        description: "Moses proposed extending Fifth Avenue through Washington Square Park as a road, which would have destroyed the park's character. Jane Jacobs and Shirley Hayes led the successful fight to block it — a pivotal moment in NYC planning history.",
+        status: "Blocked by public opposition"
+      },
+
+      // === UNBUILT / PROPOSED ===
+      {
+        name: "Lower Manhattan Expressway (LOMEX)",
+        lat: 40.7225, lng: -73.9980,
+        category: "unbuilt",
+        year: "Proposed 1941–1962",
+        description: "Moses's most controversial unbuilt project: a 10-lane elevated expressway cutting through SoHo, Little Italy, and Chinatown to connect the Holland Tunnel, Manhattan Bridge, and Williamsburg Bridge. Would have displaced thousands. Defeated by community opposition led by Jane Jacobs.",
+        status: "Never built"
+      },
+      {
+        name: "Mid-Manhattan Expressway",
+        lat: 40.7470, lng: -73.9930,
+        category: "unbuilt",
+        year: "Proposed 1937–1971",
+        description: "Proposed six-lane elevated expressway across 30th Street connecting the Lincoln Tunnel to the Queens-Midtown Tunnel. Would have devastated Midtown. Defeated after decades of opposition.",
+        status: "Never built"
+      },
+      {
+        name: "Brooklyn-Battery Bridge (Proposed)",
+        lat: 40.7000, lng: -74.0150,
+        category: "unbuilt",
+        year: "Proposed late 1930s",
+        description: "Moses wanted to build a massive suspension bridge from Brooklyn to Lower Manhattan, which would have destroyed Battery Park and encroached on the Financial District. FDR and the War Department blocked it; the Brooklyn-Battery Tunnel was built instead.",
+        status: "Never built — tunnel built instead"
+      },
+
+      // === OTHER ===
+      {
+        name: "Battery Parking Garage",
+        lat: 40.7035, lng: -74.0150,
+        category: "other",
+        year: "1950",
+        description: "One of several peripheral parking garages Moses built to accommodate car commuters. The only one that still remains. Located in Lower Manhattan near Battery Park.",
+        status: "Extant"
+      },
+      {
+        name: "Tavern on the Green Renovation",
+        lat: 40.7725, lng: -73.9775,
+        category: "other",
+        year: "1934",
+        description: "Moses converted the old sheepfold in Central Park into the iconic Tavern on the Green restaurant as one of his first acts as Parks Commissioner. It became one of NYC's most famous restaurants.",
+        status: "Extant — renovated multiple times"
+      },
+      {
+        name: "Wollman Rink",
+        lat: 40.7678, lng: -73.9741,
+        category: "other",
+        year: "1950",
+        description: "Iconic ice skating rink in Central Park at 62nd Street. Built under Moses's Parks Department using a donation from Kate Wollman.",
+        status: "Extant"
+      },
+      {
+        name: "Fordham University — Lincoln Center Campus",
+        lat: 40.7717, lng: -73.9874,
+        category: "other",
+        year: "1961",
+        description: "Fordham University's Manhattan campus was part of the Lincoln Square Urban Renewal project overseen by Moses. The university received the land as part of the massive redevelopment of the area.",
+        status: "Extant"
+      },
+      {
+        name: "Amsterdam Houses",
+        lat: 40.7700, lng: -73.9910,
+        category: "housing",
+        year: "1948",
+        description: "NYCHA development on the Upper West Side between 61st and 64th Streets, west of Amsterdam Avenue. Built in the same area later transformed by the Lincoln Square renewal project.",
+        status: "Extant"
+      },
+      {
+        name: "Randall's Island Facilities (Manhattan-adjacent)",
+        lat: 40.7935, lng: -73.9215,
+        category: "park",
+        year: "1930s–1960s",
+        description: "Moses transformed Randall's Island (connected to Manhattan via the Triborough Bridge) into a major recreational complex with stadiums, ball fields, and parks. He headquartered his Triborough Bridge Authority here.",
+        status: "Extant"
+      }
+    ];
+
+    // ─── CATEGORY CONFIG ───
+    const categoryConfig = {
+      highway:        { color: '#ff6b6b', icon: '🛣️', label: 'Highway' },
+      bridge:         { color: '#ffa502', icon: '🌉', label: 'Bridge' },
+      tunnel:         { color: '#2ed573', icon: '🚇', label: 'Tunnel' },
+      park:           { color: '#26de81', icon: '🌳', label: 'Park' },
+      housing:        { color: '#5352ed', icon: '🏢', label: 'Housing' },
+      cultural:       { color: '#ff4757', icon: '🎭', label: 'Cultural' },
+      pool:           { color: '#1e90ff', icon: '🏊', label: 'Pool' },
+      'urban-renewal':{ color: '#a55eea', icon: '🏗️', label: 'Urban Renewal' },
+      unbuilt:        { color: '#57606f', icon: '🚫', label: 'Unbuilt' },
+      other:          { color: '#747d8c', icon: '📍', label: 'Other' }
+    };
+
+    // ─── MAP SETUP ───
+    const map = L.map('map', {
+      center: [40.7580, -73.9855],
+      zoom: 13,
+      zoomControl: false
+    });
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+      maxZoom: 19
+    }).addTo(map);
+
+    // ─── CREATE MARKERS ───
+    const markers = [];
+    let activeCategory = 'all';
+
+    function createMarkerIcon(category) {
+      const cfg = categoryConfig[category] || categoryConfig.other;
+      return L.divIcon({
+        className: 'custom-marker',
+        html: `<div style="
+          background: ${cfg.color};
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          border: 3px solid rgba(255,255,255,0.9);
+          box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 14px;
+          cursor: pointer;
+        ">${cfg.icon}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        popupAnchor: [0, -18]
+      });
+    }
+
+    landmarks.forEach(lm => {
+      const cfg = categoryConfig[lm.category] || categoryConfig.other;
+      const popupHtml = `
+        <div class="landmark-popup">
+          <span class="popup-category cat-${lm.category}">${cfg.label}</span>
+          <h3>${lm.name}</h3>
+          <div class="popup-year">${lm.year}</div>
+          <div class="popup-desc">${lm.description}</div>
+          <div class="popup-status">${lm.status}</div>
+        </div>
+      `;
+
+      const marker = L.marker([lm.lat, lm.lng], {
+        icon: createMarkerIcon(lm.category)
+      }).bindPopup(popupHtml, { maxWidth: 300 });
+
+      marker.landmarkData = lm;
+      marker.addTo(map);
+      markers.push(marker);
+    });
+
+    updateStats();
+
+    // ─── FILTERING ───
+    function filterCategory(category, chipEl) {
+      activeCategory = category;
+
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      chipEl.classList.add('active');
+
+      markers.forEach(m => {
+        if (category === 'all' || m.landmarkData.category === category) {
+          m.addTo(map);
+        } else {
+          map.removeLayer(m);
+        }
+      });
+
+      updateStats();
+    }
+
+    function updateStats() {
+      const visible = markers.filter(m => map.hasLayer(m)).length;
+      document.getElementById('count-visible').textContent = visible;
+      const cfg = categoryConfig[activeCategory];
+      document.getElementById('filter-label').textContent =
+        activeCategory === 'all' ? 'All' : (cfg ? cfg.label : activeCategory);
+    }
+
+    // ─── LOCATION TRACKING ───
+    let tracking = false;
+    let watchId = null;
+    let userMarker = null;
+    let accuracyCircle = null;
+
+    function toggleTracking() {
+      if (tracking) {
+        stopTracking();
+      } else {
+        startTracking();
+      }
+    }
+
+    function startTracking() {
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported by your browser.');
+        return;
+      }
+
+      const btn = document.getElementById('location-btn');
+      const btnText = document.getElementById('btn-text');
+      btn.classList.add('tracking');
+      btnText.textContent = 'Tracking...';
+      tracking = true;
+
+      watchId = navigator.geolocation.watchPosition(
+        onLocationUpdate,
+        onLocationError,
+        {
+          enableHighAccuracy: true,
+          maximumAge: 5000,
+          timeout: 15000
+        }
+      );
+    }
+
+    function stopTracking() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+
+      if (userMarker) { map.removeLayer(userMarker); userMarker = null; }
+      if (accuracyCircle) { map.removeLayer(accuracyCircle); accuracyCircle = null; }
+
+      const btn = document.getElementById('location-btn');
+      const btnText = document.getElementById('btn-text');
+      btn.classList.remove('tracking');
+      btnText.textContent = 'Track Me';
+      tracking = false;
+
+      document.getElementById('nearest-badge').style.display = 'none';
+    }
+
+    function onLocationUpdate(position) {
+      const { latitude, longitude, accuracy } = position.coords;
+
+      if (!userMarker) {
+        userMarker = L.marker([latitude, longitude], {
+          icon: L.divIcon({
+            className: 'user-location',
+            html: `<div style="
+              width: 18px;
+              height: 18px;
+              background: #e94560;
+              border: 3px solid white;
+              border-radius: 50%;
+              box-shadow: 0 0 10px rgba(233,69,96,0.6), 0 0 30px rgba(233,69,96,0.3);
+            "></div>`,
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+          }),
+          zIndexOffset: 1000
+        }).addTo(map);
+
+        accuracyCircle = L.circle([latitude, longitude], {
+          radius: accuracy,
+          color: '#e94560',
+          fillColor: '#e94560',
+          fillOpacity: 0.1,
+          weight: 1,
+          opacity: 0.3
+        }).addTo(map);
+
+        map.setView([latitude, longitude], 15);
+      } else {
+        userMarker.setLatLng([latitude, longitude]);
+        accuracyCircle.setLatLng([latitude, longitude]);
+        accuracyCircle.setRadius(accuracy);
+      }
+
+      updateNearestLandmark(latitude, longitude);
+    }
+
+    function onLocationError(error) {
+      let msg;
+      switch (error.code) {
+        case error.PERMISSION_DENIED:
+          msg = 'Location access denied. Please enable location permissions.';
+          break;
+        case error.POSITION_UNAVAILABLE:
+          msg = 'Location information unavailable.';
+          break;
+        case error.TIMEOUT:
+          msg = 'Location request timed out. Try again.';
+          break;
+        default:
+          msg = 'An unknown error occurred.';
+      }
+      alert(msg);
+      stopTracking();
+    }
+
+    // ─── NEAREST LANDMARK ───
+    function haversineDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371000; // Earth's radius in meters
+      const toRad = deg => deg * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function updateNearestLandmark(userLat, userLng) {
+      let nearest = null;
+      let minDist = Infinity;
+
+      const visibleMarkers = markers.filter(m => map.hasLayer(m));
+
+      visibleMarkers.forEach(m => {
+        const dist = haversineDistance(userLat, userLng, m.landmarkData.lat, m.landmarkData.lng);
+        if (dist < minDist) {
+          minDist = dist;
+          nearest = m.landmarkData;
+        }
+      });
+
+      const badge = document.getElementById('nearest-badge');
+      if (nearest) {
+        let distText;
+        if (minDist < 1000) {
+          distText = `${Math.round(minDist)}m away`;
+        } else {
+          distText = `${(minDist / 1000).toFixed(1)}km away`;
+        }
+
+        document.getElementById('nearest-name').textContent = nearest.name;
+        document.getElementById('nearest-dist').textContent = `Nearest landmark: ${distText}`;
+        badge.style.display = 'block';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>
