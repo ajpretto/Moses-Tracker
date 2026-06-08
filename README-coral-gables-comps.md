@@ -9,9 +9,10 @@ separate from the repo's existing Robert Moses landmarks map.
 | File | What it is |
 |------|------------|
 | **`Coral-Gables-Comps-Map.pdf`** | Ready-to-send 3-page PDF: (1) locator map with the subject site, 9 comps and highlighted transportation; (2) asking-rent table by floor plan; (3) notes, methodology & sources. **This is the downloadable map for the boss.** |
-| **`coral-gables-comps.html`** | Interactive version — real basemap, clickable comp pins with rents, highlighted US-1 / Metrorail / arterials. Open in any browser; click **Download / Print PDF** for a live-tile PDF. |
+| **`coral-gables-comps.html`** | Interactive map styled like the repo's Robert Moses landmarks map: **dark full-screen Leaflet map** over a real CARTO street basemap, **numbered comp pins colored by rent tier**, scrollable **filter chips** (All / Premium / Upper / Core / Transportation), rich popups, a **stats bar**, a legend, and a **"Track Me"** geolocator that surfaces the **nearest comp** (handy when driving the site). The header **PDF Packet** button opens the PDF above. |
 | `comps_data.py` | Single source of truth (addresses, coordinates, rents, road geometry). Edit here and regenerate. |
 | `build_pdf.py` / `build_html.py` | Generators that read `comps_data.py`. |
+| `preview_dark.py` | Renders a static PNG preview of the dark map's styling (for review without a browser). |
 
 ## Regenerate
 
